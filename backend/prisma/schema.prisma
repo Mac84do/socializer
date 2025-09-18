@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  fullName  String   @map("full_name")
+  timezone  String   @default("UTC")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  socialAccounts SocialAccount[]
+  posts          Post[]
+  mediaAssets    MediaAsset[]
+
+  @@map("users")
+}
+
+model SocialAccount {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  platform         String    // 'twitter', 'facebook', 'instagram', 'linkedin'
+  platformUserId   String    @map("platform_user_id")
+  username         String
+  displayName      String?   @map("display_name")
+  accessToken      String    @map("access_token")
+  refreshToken     String?   @map("refresh_token")
+  tokenExpiresAt   DateTime? @map("token_expires_at")
+  accountStatus    String    @default("active") @map("account_status") // 'active', 'expired', 'revoked'
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postPlatforms PostPlatform[]
+
+  @@unique([userId, platform, platformUserId])
+  @@map("social_accounts")
+}
+
+model MediaAsset {
+  id               String   @id @default(uuid())
+  userId           String   @map("user_id")
+  filename         String
+  originalFilename String   @map("original_filename")
+  filePath         String   @map("file_path")
+  fileSize         BigInt   @map("file_size")
+  mimeType         String   @map("mime_type")
+  mediaType        String   @map("media_type") // 'image', 'video'
+  width            Int?
+  height           Int?
+  duration         Int?     // for videos in seconds
+  metadata         Json?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postMedia PostMedia[]
+
+  @@map("media_assets")
+}
+
+model Post {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  title       String?
+  content     String
+  contentType String    @default("post") @map("content_type") // 'post', 'reel', 'story', 'thread'
+  status      String    @default("draft") // 'draft', 'scheduled', 'published', 'failed'
+  scheduledFor DateTime? @map("scheduled_for")
+  publishedAt  DateTime? @map("published_at")
+  metadata     Json?     // platform-specific data
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postPlatforms PostPlatform[]
+  postMedia     PostMedia[]
+
+  @@map("posts")
+}
+
+model PostPlatform {
+  id                String    @id @default(uuid())
+  postId            String    @map("post_id")
+  socialAccountId   String    @map("social_account_id")
+  platformContent   String?   @map("platform_content") // platform-specific content variation
+  platformMetadata  Json?     @map("platform_metadata")
+  publishStatus     String    @default("pending") @map("publish_status") // 'pending', 'published', 'failed'
+  platformPostId    String?   @map("platform_post_id") // ID from social platform after publishing
+  errorMessage      String?   @map("error_message")
+  publishedAt       DateTime? @map("published_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  post          Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  socialAccount SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, socialAccountId])
+  @@map("post_platforms")
+}
+
+model PostMedia {
+  id           String @id @default(uuid())
+  postId       String @map("post_id")
+  mediaAssetId String @map("media_asset_id")
+  displayOrder Int    @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  post       Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+
+  @@map("post_media")
+}
